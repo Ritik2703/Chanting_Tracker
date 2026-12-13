@@ -325,20 +325,21 @@ function listenOff(){clearInterval(lt);lt=null;try{if(MS)MS.getTracks().forEach(
 async function listenOn(){
  $d('jlv').style.display='block';$d('jls').textContent='Starting microphone…';
  try{
-  MS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:false}});
-  AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')await AC.resume();
+  AC=new(window.AudioContext||window.webkitAudioContext)();try{AC.resume()}catch(e){}
+  MS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(AC.state==='suspended')await AC.resume();
   const an=AC.createAnalyser();an.fftSize=1024;AC.createMediaStreamSource(MS).connect(an);
   const buf=new Float32Array(an.fftSize);LS={floor:.01,inSeg:false,lastV:0,segS:0,heard:0};const t0=performance.now();
   $d('jl').textContent='⏹ Stop voice counting';
   lt=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(let i=0;i<buf.length;i++)q+=buf[i]*buf[i];
    const r=Math.sqrt(q/buf.length),n=performance.now(),sens=+$d('jsn').value,gap=$d('jgp').value*100;
    if(n-t0<1200||r<LS.floor*1.6)LS.floor=LS.floor*.97+r*.03;
-   const thr=Math.max(.012,LS.floor*(7-sens*.55));
+   const thr=Math.max(.006,LS.floor*(7-sens*.55));
    $d('jmt').style.width=Math.min(100,r/(thr*2)*100)+'%';
    if(n-t0<1200){$d('jls').textContent='Calibrating to room noise… stay quiet for a moment';return}
    if(r>thr){LS.lastV=n;if(!LS.inSeg){LS.inSeg=true;LS.segS=n}}
-   else if(LS.inSeg&&n-LS.lastV>gap){LS.inSeg=false;if(LS.lastV-LS.segS>=700){LS.heard++;bead()}}
-   $d('jls').textContent='Listening · '+LS.heard+' mantras heard this session. Chant aloud with a small pause between mantras.'},50);
+   else if(LS.inSeg&&n-LS.lastV>gap){LS.inSeg=false;if(LS.lastV-LS.segS>=600){LS.heard++;bead()}}
+   $d('jls').textContent='Listening · '+LS.heard+' counted · level '+r.toFixed(3)+' / needed '+thr.toFixed(3)+(r>thr?' · hearing you ✓':'')+' · pause after each mantra'},50);
  }catch(e){listenOff();$d('jlv').style.display='block';$d('jls').textContent='Microphone not available. Allow microphone access for this site in your browser settings, and open the site directly in Safari or Chrome.'}}
 $d('jl').onclick=()=>{if(lt)listenOff();else listenOn()};
 $d('jun').onclick=()=>{if(SD.bead>0)SD.bead--;else if(log.length){log.pop();SD.bead=BEADS-1}save();jr();render()};

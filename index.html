@@ -101,11 +101,11 @@ h1{font-size:20px;margin:4px 0 12px}
 <div class="card"><div class="mu">Share of rounds by time of day, last 28 days</div><div id="c5"></div></div>
 <div class="card"><div class="mu">Backup &amp; restore</div><textarea id="bk" class="in" rows="3" placeholder="Backup text appears here. To restore, paste a backup here." style="margin:8px 0"></textarea><div style="display:flex;gap:8px"><button id="bko" class="pb">Create backup</button><button id="bkr" class="pb" style="background:var(--mu)">Restore</button></div><div id="bkm" class="mu" style="margin-top:6px"></div></div>
 </div>
-<div id="jm" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--tx);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;touch-action:manipulation;-webkit-user-select:none;user-select:none">
+<div id="jm" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);color:var(--tx);flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;text-align:center;padding:64px 16px 24px;touch-action:manipulation;-webkit-user-select:none;user-select:none">
 <button id="jx" class="pb" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:16px">✕ Close</button>
 <button id="js" class="pb" style="position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);left:16px;background:var(--mu)">🔔 Sound on</button>
 <div style="font-size:30px;font-weight:700;color:var(--ac)">राधा वल्लभ श्री हरिवंश</div>
-<div id="jb" style="font-size:110px;font-weight:700;line-height:1.1;margin-top:12px">0</div>
+<div id="jb" style="font-size:84px;font-weight:700;line-height:1.1;margin-top:12px">0</div>
 <div class="mu">of 108 beads · tap anywhere</div>
 <div class="bar" style="width:70%;margin:14px 0"><i id="jbi" style="width:0"></i></div>
 <div id="jh" class="mu" style="font-size:15px"></div>
@@ -117,6 +117,8 @@ h1{font-size:20px;margin:4px 0 12px}
 <div class="mu" style="text-align:left">Pause that ends one mantra: <b><span id="jgv">0.7</span>s</b><input id="jgp" type="range" min="3" max="20" value="7" style="width:100%"></div>
 <button id="jun" class="pb" style="background:var(--mu);margin-top:8px">↩ −1 bead</button>
 </div>
+<button id="jw" class="pb" style="margin-top:12px;background:var(--mu);padding:12px 18px">🗣 Auto-count by words (beta)</button>
+<div id="jwv" style="display:none;width:84%;margin-top:10px"><div class="mu" id="jws"></div><div class="mu" id="jwt" style="margin-top:6px;min-height:34px"></div><button id="jun2" class="pb" style="background:var(--mu);margin-top:8px">↩ −1 bead</button></div>
 </div>
 <script>
 const K='chant:v1';let log=[];
@@ -293,9 +295,9 @@ function bell(){try{const A=new(window.AudioContext||window.webkitAudioContext)(
 function jr(){const n=Date.now();$d('jb').textContent=SD.bead||0;$d('jbi').style.width=((SD.bead||0)/BEADS*100)+'%';$d('jh').textContent='This hour '+cnt('hr',start.hr(n))+'/'+TARGET+' rounds · Today '+cnt('day',start.day(n))+'/'+DT}
 function bead(){SD.bead=(SD.bead||0)+1;if(SD.bead>=BEADS){SD.bead=0;log.push(Date.now());if(snd)bell();if(navigator.vibrate)navigator.vibrate([60,40,60])}else if(navigator.vibrate)navigator.vibrate(8);save();jr();render()}
 $d('jopen').onclick=()=>{$d('jm').style.display='flex';jr();try{navigator.wakeLock.request('screen').then(l=>wl=l).catch(()=>{})}catch(e){}};
-$d('jx').onclick=()=>{listenOff();$d('jm').style.display='none';try{if(wl)wl.release()}catch(e){}wl=null};
+$d('jx').onclick=()=>{listenOff();wordOff();$d('jm').style.display='none';try{if(wl)wl.release()}catch(e){}wl=null};
 $d('js').onclick=()=>{snd=!snd;$d('js').textContent=snd?'🔔 Sound on':'🔕 Sound off'};
-$d('jm').onclick=e=>{if(!e.target.closest('button,input,#jlv'))bead()};
+$d('jm').onclick=e=>{if(!e.target.closest('button,input,#jlv,#jwv'))bead()};
 function life(){return (SD.arch||0)+log.length}
 function dash2(){
  const L=life(),MS=[100,500,1e3,5e3,1e4,25e3,5e4,1e5,5e5,1e6,1e7],nx=MS.find(m=>m>L)||L,pv=MS.filter(m=>m<=L).pop()||0;
@@ -323,6 +325,7 @@ function vsave(){$d('jgv').textContent=($d('jgp').value/10).toFixed(1);try{local
 $d('jsn').oninput=vsave;$d('jgp').oninput=vsave;
 function listenOff(){clearInterval(lt);lt=null;try{if(MS)MS.getTracks().forEach(t=>t.stop())}catch(e){}try{if(AC)AC.close()}catch(e){}AC=null;MS=null;$d('jlv').style.display='none';$d('jl').textContent='🎙 Auto-count by voice'}
 async function listenOn(){
+ wordOff();
  $d('jlv').style.display='block';$d('jls').textContent='Starting microphone…';
  try{
   AC=new(window.AudioContext||window.webkitAudioContext)();try{AC.resume()}catch(e){}
@@ -343,6 +346,23 @@ async function listenOn(){
  }catch(e){listenOff();$d('jlv').style.display='block';$d('jls').textContent='Microphone not available. Allow microphone access for this site in your browser settings, and open the site directly in Safari or Chrome.'}}
 $d('jl').onclick=()=>{if(lt)listenOff();else listenOn()};
 $d('jun').onclick=()=>{if(SD.bead>0)SD.bead--;else if(log.length){log.pop();SD.bead=BEADS-1}save();jr();render()};
+let SR=null,WON=false,WC={};
+const RA=/वल्लभ|वल्भ|वलभ|वल्लब|vallabh|valabh|vallab/g,RB=/हरिवंश|हरिवन्श|हरिवांश|हरी\s?वंश|हरि\s?वंश|harivansh|harivans|hari\s?vansh|harivamsh/g;
+function mc(t){t=t.toLowerCase();return Math.max((t.match(RA)||[]).length,(t.match(RB)||[]).length)}
+function wordOff(){WON=false;try{if(SR){SR.onend=null;SR.stop()}}catch(e){}SR=null;$d('jwv').style.display='none';$d('jw').textContent='🗣 Auto-count by words (beta)'}
+function wordOn(){
+ const C=window.SpeechRecognition||window.webkitSpeechRecognition;
+ listenOff();$d('jwv').style.display='block';$d('jwt').textContent='';
+ if(!C){$d('jws').textContent='Word listening is not supported in this browser. Use Safari on iPhone (with Dictation turned on) or Chrome on Android, or use the sound option above.';return}
+ WON=true;$d('jw').textContent='⏹ Stop word counting';
+ const go=()=>{if(!WON)return;WC={};const r=new C();SR=r;r.lang='hi-IN';r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let last='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;last=t;const m=mc(t),c=WC[i]||0;if(m>c){for(let k=0;k<m-c;k++)bead();WC[i]=m}}$d('jwt').textContent='Heard: '+last};
+  r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){WON=false;$d('jws').textContent='Microphone or speech permission is blocked. Allow it for this site, and on iPhone turn on Settings → General → Keyboard → Enable Dictation.'}else if(e.error!=='no-speech'&&e.error!=='aborted')$d('jws').textContent='Speech error: '+e.error};
+  r.onend=()=>{if(WON)setTimeout(go,250)};
+  try{r.start();$d('jws').textContent='Listening for the words Vallabh / Harivansh… chant aloud. Needs internet.'}catch(e){}};
+ go()}
+$d('jw').onclick=()=>{if(WON)wordOff();else wordOn()};
+$d('jun2').onclick=()=>$d('jun').onclick();
 const _r=render;render=function(){_r();if(view==='d'){dash();dash2()}if(view==='s')sdr()};
 render();setInterval(render,30000);initCloud();
 </script>
